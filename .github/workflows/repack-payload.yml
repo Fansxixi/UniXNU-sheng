@@ -17,7 +17,7 @@ jobs:
           set -eux
           git clone --depth 1 --filter=blob:none --sparse https://github.com/tianocore/edk2.git
           cd edk2
-          git sparse-checkout set BaseTools/Source/C
+          git sparse-checkout set BaseTools/Source/C MdePkg/Include
           cd BaseTools/Source/C
           make -j"$(nproc)"
           ls -la bin/TianoCompress
