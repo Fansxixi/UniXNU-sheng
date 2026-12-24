@@ -1,0 +1,36 @@
+name: build-shim
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  shim:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch BootShim sources
+        run: |
+          set -eux
+          curl -fsSL --retry 3 -o new.S https://raw.githubusercontent.com/UniXNU/uefi-sheng/f8cd5789f33614fabee0901fbb512b050efbaa58/BootShim/BootShim.S
+          curl -fsSL --retry 3 -o old.S https://raw.githubusercontent.com/UniXNU/uefi-sheng/5ab39e04dc2a06476681588376efde1631f2bb33/BootShim/BootShim.S
+      - name: Install LLVM
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang llvm lld
+      - name: Compile shims
+        run: |
+          set -eux
+          OBJCOPY=$(command -v llvm-objcopy || command -v llvm-objcopy-18 || command -v llvm-objcopy-19 || true)
+          NM=$(command -v llvm-nm || command -v llvm-nm-18 || command -v llvm-nm-19 || true)
+          for n in old new; do
+            clang --target=aarch64-none-elf -c -DFD_BASE=0xA7100000 -DFD_SIZE=0x300000 -DREQUIRES_KERNEL_HEADER=1 ${n}.S -o ${n}.o
+            "$OBJCOPY" -O binary ${n}.o shim-${n}.bin
+            "$NM" -n ${n}.o | grep -E '_Payload|_Head' || true
+            ls -l shim-${n}.bin
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shims
+          path: |
+            shim-old.bin
+            shim-new.bin
+          retention-days: 1
