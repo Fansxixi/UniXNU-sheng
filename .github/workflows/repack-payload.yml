@@ -24,10 +24,10 @@ jobs:
       - name: Fetch patched payload
         run: |
           set -eux
-          curl -fsSL -o payload-clr.zip https://github.com/Fansxixi/UniXNU-sheng/releases/download/lab-assets/payload-clr.zip
-          unzip -q payload-clr.zip
-          ls -la payload-clr.img
-          sha256sum payload-clr.img
+          curl -fsSL -o payload-chgt.zip https://github.com/Fansxixi/UniXNU-sheng/releases/download/lab-assets/payload-chgt.zip
+          unzip -q payload-chgt.zip
+          ls -la payload-chgt.img
+          sha256sum payload-chgt.img
       - name: Encode UNXNFAT1 container
         run: |
           set -eux
@@ -35,9 +35,9 @@ jobs:
           import struct, os, subprocess
           CHUNK = 1024 * 1024
           tool = 'edk2/BaseTools/Source/C/bin/TianoCompress'
-          size = os.path.getsize('payload-clr.img')
+          size = os.path.getsize('payload-chgt.img')
           count = (size + CHUNK - 1) // CHUNK
-          with open('payload-clr.img', 'rb') as incoming, open('payload-container.bin', 'wb') as out:
+          with open('payload-chgt.img', 'rb') as incoming, open('payload-container.bin', 'wb') as out:
               out.write(struct.pack('<8sQII', b'UNXNFAT1', size, CHUNK, count))
               out.write(bytes(8 * count))
               entries = []
@@ -60,6 +60,6 @@ jobs:
           ls -la payload-container.bin
       - uses: actions/upload-artifact@v4
         with:
-          name: payload-container-clr
+          name: payload-container-chgt
           path: payload-container.bin
           retention-days: 1
