@@ -1,0 +1,65 @@
+name: repack-payload
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  repack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential uuid-dev
+      - name: Build EDK2 TianoCompress
+        run: |
+          set -eux
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/tianocore/edk2.git
+          cd edk2
+          git sparse-checkout set BaseTools/Source/C
+          cd BaseTools/Source/C
+          make -j"$(nproc)"
+          ls -la bin/TianoCompress
+      - name: Fetch patched payload
+        run: |
+          set -eux
+          curl -fsSL -o payload-wd0.zip https://github.com/Fansxixi/UniXNU-sheng/releases/download/lab-assets/payload-wd0.zip
+          unzip -q payload-wd0.zip
+          ls -la payload-wd0.img
+          sha256sum payload-wd0.img
+      - name: Encode UNXNFAT1 container
+        run: |
+          set -eux
+          python3 - <<'PY'
+          import struct, os, subprocess
+          CHUNK = 1024 * 1024
+          tool = 'edk2/BaseTools/Source/C/bin/TianoCompress'
+          size = os.path.getsize('payload-wd0.img')
+          count = (size + CHUNK - 1) // CHUNK
+          with open('payload-wd0.img', 'rb') as incoming, open('payload-container.bin', 'wb') as out:
+              out.write(struct.pack('<8sQII', b'UNXNFAT1', size, CHUNK, count))
+              out.write(bytes(8 * count))
+              entries = []
+              while True:
+                  data = incoming.read(CHUNK)
+                  if not data:
+                      break
+                  open('chunk', 'wb').write(data)
+                  subprocess.run([tool, '-e', '--uefi', '-q', '-o', 'compressed', 'chunk'], check=True)
+                  comp = open('compressed', 'rb').read()
+                  entries.append((out.tell(), len(comp)))
+                  out.write(comp)
+                  out.write(bytes(-out.tell() % 8))
+              assert len(entries) == count, (len(entries), count)
+              out.seek(24)
+              for e in entries:
+                  out.write(struct.pack('<II', *e))
+          print('container bytes', os.path.getsize('payload-container.bin'))
+          PY
+          ls -la payload-container.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: payload-container-wd0
+          path: payload-container.bin
+          retention-days: 1
