@@ -19,7 +19,7 @@ jobs:
           cd edk2
           git sparse-checkout set BaseTools/Source/C MdePkg/Include
           cd BaseTools/Source/C
-          make -j"$(nproc)"
+          make -j"$(nproc)" TianoCompress
           ls -la bin/TianoCompress
       - name: Fetch patched payload
         run: |
